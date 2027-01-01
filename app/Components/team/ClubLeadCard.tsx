@@ -115,14 +115,20 @@ export default function ClubLeadCard({
   };
 
   return (
-    <div className={compact ? "relative w-full" : "relative w-full max-w-5xl mx-auto"}>
+    <div
+      className={
+        compact
+          ? "relative w-full h-full"
+          : "relative w-full max-w-5xl mx-auto"
+      }
+    >
       <NeoBrutalism
         border={4}
         shadow="xl"
         onClick={handleCardClick}
         className={
           compact
-            ? "relative bg-white p-5 sm:p-7 flex flex-col items-center gap-6 w-full min-w-0 group cursor-pointer"
+            ? "relative bg-white p-5 sm:p-7 flex flex-col items-center gap-6 w-full h-full min-w-0 group cursor-pointer"
             : "relative bg-white p-6 sm:p-8 md:p-12 flex flex-col md:flex-row items-center md:items-start gap-8 sm:gap-10 md:gap-16 w-full group cursor-pointer"
         }
       >
@@ -173,14 +179,20 @@ export default function ClubLeadCard({
         </div>
 
         {/* Right Content */}
-        <div className="flex-1 flex flex-col w-full min-w-0">
+        <div
+          className={
+            compact
+              ? "flex-1 flex flex-col justify-center w-full min-w-0"
+              : "flex-1 flex flex-col w-full min-w-0"
+          }
+        >
           <div className="flex flex-col gap-6">
             {/* Name */}
             <div className={compact ? "text-center" : "text-center md:text-left"}>
               <h3
                 className={
                   compact
-                    ? "text-3xl sm:text-4xl font-black tracking-tighter leading-tight break-words"
+                    ? "text-3xl sm:text-4xl font-black tracking-tighter leading-tight break-words line-clamp-2"
                     : "text-4xl sm:text-5xl md:text-6xl font-black tracking-tighter leading-none break-words"
                 }
               >
@@ -193,7 +205,7 @@ export default function ClubLeadCard({
               <p
                 className={
                   compact
-                    ? "text-base sm:text-lg font-medium text-neutral-800 italic leading-relaxed break-words"
+                    ? "text-base sm:text-lg font-medium text-neutral-800 italic leading-relaxed break-words line-clamp-4"
                     : "text-lg md:text-xl font-medium text-neutral-800 italic leading-relaxed pr-8 break-words"
                 }
               >

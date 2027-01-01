@@ -332,7 +332,7 @@ export default function TeamPage() {
       {clubCoLeads.length > 0 && (
         <section className="py-12 md:py-20 px-8 border-b-4 border-black">
           <div className="max-w-5xl mx-auto">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-stretch">
               {clubCoLeads.map((coLead) => (
                 <ClubLeadCard
                   key={coLead.userid}
