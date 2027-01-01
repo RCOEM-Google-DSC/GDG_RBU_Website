@@ -3,12 +3,20 @@
 import { useEffect, useState } from "react";
 import TeamMemberCard from "@/app/Components/Reusables/TeamMemberCard";
 import LeaderCard from "@/app/Components/Reusables/LeaderCard";
-import ClubLeadCard from "@/app/Components/team/ClubLeadCard";
+import ClubLeadCard, { ClubLeadCardData } from "@/app/Components/team/ClubLeadCard";
 import Image from "next/image";
 import Footer from "@/app/Components/Landing/Footer";
 import { supabase } from "@/supabase/supabase";
 import { NeoBrutalism, nb } from "@/components/ui/neo-brutalism";
 import NeoLoader from "@/app/Components/Common/NeoLoader";
+
+// Always render within a domain: domain lead -> domain co-lead -> core -> members
+const LEAD_ROLE_ORDER: Record<string, number> = {
+  "domain lead": 0,
+  "domain co-lead": 1,
+  core: 2,
+};
+const leadRoleOrder = (role?: string) => LEAD_ROLE_ORDER[role ?? ""] ?? 3;
 
 type Member = {
   id: string;
@@ -58,6 +66,7 @@ export default function TeamPage() {
   const [domainLeads, setDomainLeads] = useState<DomainLead[]>([]);
   const [mentors, setMentors] = useState<Mentor[]>([]);
   const [seniors, setSeniors] = useState<Senior[]>([]);
+  const [clubCoLeads, setClubCoLeads] = useState<ClubLeadCardData[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -70,7 +79,8 @@ export default function TeamPage() {
             id,
             userid,
             domain,
-           
+            thought,
+            instagram,
             "club role",
             users (
               name,
@@ -91,6 +101,7 @@ export default function TeamPage() {
         const members: Member[] = [];
         const mentorsList: Mentor[] = [];
         const seniorsList: Senior[] = [];
+        const clubCoLeadsList: ClubLeadCardData[] = [];
 
         teamData?.forEach((member: any) => {
           const userData = member.users;
@@ -110,7 +121,17 @@ export default function TeamPage() {
 
           const clubRole = member["club role"];
 
-          if (clubRole === "mentor") {
+          if (clubRole === "club co-lead") {
+            clubCoLeadsList.push({
+              userid: memberData.userid,
+              name: memberData.name,
+              quote: member.thought || "Building communities, one event at a time",
+              imageUrl: memberData.image_url,
+              github: memberData.github,
+              linkedin: memberData.linkedin,
+              instagram: member.instagram || "https://instagram.com/",
+            });
+          } else if (clubRole === "mentor") {
             mentorsList.push({
               id: memberData.id,
               userid: memberData.userid,
@@ -120,7 +141,11 @@ export default function TeamPage() {
               github: memberData.github,
               linkedin: memberData.linkedin,
             });
-          } else if (clubRole === "domain lead" || clubRole === "core") {
+          } else if (
+            clubRole === "domain lead" ||
+            clubRole === "domain co-lead" ||
+            clubRole === "core"
+          ) {
             leads.push({
               ...memberData,
               role: `${member.domain} Lead`,
@@ -142,19 +167,15 @@ export default function TeamPage() {
           }
         });
 
-        const sortedLeads = leads.sort((a, b) => {
-          const order = (role?: string) => {
-            if (role === "domain lead") return 0;
-            if (role === "core") return 1;
-            return 2;
-          };
-          return order(a.club_role) - order(b.club_role);
-        });
+        const sortedLeads = leads.sort(
+          (a, b) => leadRoleOrder(a.club_role) - leadRoleOrder(b.club_role),
+        );
 
         setDomainLeads(sortedLeads);
         setTeamMembers(members);
         setMentors(mentorsList);
         setSeniors(seniorsList);
+        setClubCoLeads(clubCoLeadsList);
       } catch (error) {
         console.error("Error in fetchTeamData:", error);
       } finally {
@@ -176,13 +197,22 @@ export default function TeamPage() {
     {},
   );
 
-  // Get all unique domains from both leads and members, then sort them alphabetically
+  // Get all unique domains from both leads and members, then sort:
+  // web dev -> design -> remaining domains alphabetically
   const domainsFromMembers = Object.keys(groupedDomains);
   const domainsFromLeads = domainLeads.map((lead) => lead.domain);
   const allDomains = [...new Set([...domainsFromMembers, ...domainsFromLeads])];
-  const domains = allDomains.sort((a, b) =>
-    a.toLowerCase().localeCompare(b.toLowerCase()),
-  );
+  const priorityDomains = ["web dev", "design"];
+  const domainRank = (d: string) => {
+    const idx = priorityDomains.indexOf(d.toLowerCase());
+    return idx === -1 ? priorityDomains.length : idx;
+  };
+  const domains = allDomains.sort((a, b) => {
+    const rankDiff = domainRank(a) - domainRank(b);
+    return rankDiff !== 0
+      ? rankDiff
+      : a.toLowerCase().localeCompare(b.toLowerCase());
+  });
 
   if (loading) {
     return <NeoLoader fullScreen text="LOADING TEAM..." />;
@@ -298,6 +328,24 @@ export default function TeamPage() {
         <ClubLeadCard />
       </section>
 
+      {/* Club Co-Lead Section */}
+      {clubCoLeads.length > 0 && (
+        <section className="py-12 md:py-20 px-8 border-b-4 border-black">
+          <div className="max-w-5xl mx-auto">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start">
+              {clubCoLeads.map((coLead) => (
+                <ClubLeadCard
+                  key={coLead.userid}
+                  member={coLead}
+                  label="CLUB CO-LEAD"
+                  compact
+                />
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* Mentors Section */}
       {mentors.length > 0 && (
         <section
@@ -351,25 +399,23 @@ export default function TeamPage() {
       {/* domains section */}
       <div className="px-8 border-t-4 border-black">
         {domains.map((domain) => {
-          const members = groupedDomains[domain] || [];
+          const members = [...(groupedDomains[domain] || [])].sort((a, b) =>
+            a.name.localeCompare(b.name),
+          );
           // Find ALL domain leads for this domain
           const currentDomainLeads = domainLeads
             .filter((lead) => lead.domain === domain)
-            // ensure domain leads appear first, then core, then others
-            .sort((a, b) => {
-              const order = (role?: string) => {
-                if (role === "domain lead") return 0;
-                if (role === "core") return 1;
-                return 2;
-              };
-              return order(a.club_role) - order(b.club_role);
-            });
+            // domain lead -> domain co-lead -> core
+            .sort(
+              (a, b) =>
+                leadRoleOrder(a.club_role) - leadRoleOrder(b.club_role),
+            );
 
           // Find seniors for this domain
           const currentSeniors = seniors.filter(
             (senior) => senior.domain === domain,
           );
-          // Count only "domain lead" club roles (exclude "core") for Co Lead logic
+          // Count only "domain lead" club roles (exclude "domain co-lead" and "core")
           const actualDomainLeadsCount = currentDomainLeads.filter(
             (lead) => lead.club_role === "domain lead",
           ).length;
@@ -392,7 +438,7 @@ export default function TeamPage() {
               <div className="relative">
                 <div className="p-4 sm:p-6 md:p-12 lg:p-16 xl:p-24 relative z-10">
                   <div className="grid grid-cols-1 lg:grid-cols-1 xl:grid-cols-2 2xl:grid-cols-3 gap-8 md:gap-12 justify-items-center">
-                    {/* Render ALL domain leads first (sorted: domain lead -> core -> others) */}
+                    {/* Render ALL domain leads first (sorted: domain lead -> domain co-lead -> core) */}
                     {currentDomainLeads.map((lead) => (
                       <LeaderCard
                         key={lead.id}
@@ -405,9 +451,11 @@ export default function TeamPage() {
                         leadTitle={
                           lead.club_role === "core"
                             ? "Core"
-                            : actualDomainLeadsCount > 1
+                            : lead.club_role === "domain co-lead"
                               ? "Co Lead"
-                              : "Lead"
+                              : actualDomainLeadsCount > 1
+                                ? "Co Lead"
+                                : "Lead"
                         }
                       />
                     ))}

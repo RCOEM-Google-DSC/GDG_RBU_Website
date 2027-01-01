@@ -7,13 +7,43 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { NeoBrutalism, nb } from "@/components/ui/neo-brutalism";
 
-export default function ClubLeadCard() {
-  const [clubLead, setClubLead] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
+export type ClubLeadCardData = {
+  userid: string;
+  name: string;
+  quote: string;
+  imageUrl: string;
+  github: string;
+  linkedin: string;
+  instagram: string;
+};
+
+type ClubLeadCardProps = {
+  role?: "club lead" | "club co-lead";
+  label?: string;
+  member?: ClubLeadCardData;
+  compact?: boolean;
+};
+
+export default function ClubLeadCard({
+  role = "club lead",
+  label = "CLUB LEAD",
+  member,
+  compact = false,
+}: ClubLeadCardProps) {
+  const [clubLead, setClubLead] = useState<ClubLeadCardData | null>(
+    member ?? null,
+  );
+  const [loading, setLoading] = useState(!member);
   const router = useRouter();
-  const supabase = createClient();
 
   useEffect(() => {
+    if (member) {
+      setClubLead(member);
+      setLoading(false);
+      return;
+    }
+
+    const supabase = createClient();
     const fetchClubLead = async () => {
       try {
         const { data, error } = await supabase
@@ -32,18 +62,18 @@ export default function ClubLeadCard() {
             )
           `,
           )
-          .eq("club role", "club lead")
+          .eq("club role", role)
           .single();
 
         if (error) {
-          console.error("Error fetching club lead:", error);
+          console.error(`Error fetching ${role}:`, error);
           return;
         }
 
         if (data) {
           const user = Array.isArray(data.users) ? data.users[0] : data.users;
           setClubLead({
-            name: user?.name || "Club Lead",
+            name: user?.name || label,
             quote: data.thought || "Building communities, one event at a time",
             imageUrl: user?.image_url || "/placeholder.png",
             github: user?.profile_links?.github || "https://github.com/",
@@ -53,14 +83,14 @@ export default function ClubLeadCard() {
           });
         }
       } catch (error) {
-        console.error("Error in fetchClubLead:", error);
+        console.error(`Error in fetchClubLead (${role}):`, error);
       } finally {
         setLoading(false);
       }
     };
 
     fetchClubLead();
-  }, []);
+  }, [role, label, member]);
 
   if (loading) {
     return (
@@ -85,12 +115,16 @@ export default function ClubLeadCard() {
   };
 
   return (
-    <div className="relative w-full max-w-5xl mx-auto">
+    <div className={compact ? "relative w-full" : "relative w-full max-w-5xl mx-auto"}>
       <NeoBrutalism
         border={4}
         shadow="xl"
         onClick={handleCardClick}
-        className="relative bg-white p-6 sm:p-8 md:p-12 flex flex-col md:flex-row items-center md:items-start gap-8 sm:gap-10 md:gap-16 w-full group cursor-pointer"
+        className={
+          compact
+            ? "relative bg-white p-5 sm:p-7 flex flex-col items-center gap-6 w-full min-w-0 group cursor-pointer"
+            : "relative bg-white p-6 sm:p-8 md:p-12 flex flex-col md:flex-row items-center md:items-start gap-8 sm:gap-10 md:gap-16 w-full group cursor-pointer"
+        }
       >
         {/* Arrow indicator - Top Right */}
         <div
@@ -110,19 +144,25 @@ export default function ClubLeadCard() {
 
         {/* Photo Section */}
         <div className="relative shrink-0 flex justify-center w-full md:w-auto">
-          {/* CLUB LEAD Label */}
+          {/* Role Label */}
           <NeoBrutalism
             border={3}
             shadow="md"
             className="absolute -top-3 -left-3 sm:-top-4 sm:-left-4 px-3 py-1.5 sm:px-4 sm:py-2 z-10 -rotate-6 bg-[#FFD23D]"
           >
             <span className="text-xs sm:text-sm font-black tracking-tight uppercase">
-              CLUB LEAD
+              {label}
             </span>
           </NeoBrutalism>
 
           {/* Photo */}
-          <div className="drop-shadow-2xl w-[200px] h-[260px] sm:w-[220px] sm:h-[280px] md:w-[260px] md:h-80 bg-white relative rounded-lg overflow-hidden border-2 border-gray-200">
+          <div
+            className={
+              compact
+                ? "drop-shadow-2xl w-[180px] h-[235px] sm:w-[200px] sm:h-[260px] bg-white relative rounded-lg overflow-hidden border-2 border-gray-200"
+                : "drop-shadow-2xl w-[200px] h-[260px] sm:w-[220px] sm:h-[280px] md:w-[260px] md:h-80 bg-white relative rounded-lg overflow-hidden border-2 border-gray-200"
+            }
+          >
             <Image
               src={clubLead.imageUrl}
               alt={clubLead.name}
@@ -133,24 +173,36 @@ export default function ClubLeadCard() {
         </div>
 
         {/* Right Content */}
-        <div className="flex-1 flex flex-col w-full">
+        <div className="flex-1 flex flex-col w-full min-w-0">
           <div className="flex flex-col gap-6">
             {/* Name */}
-            <div className="text-center md:text-left">
-              <h3 className="text-4xl sm:text-5xl md:text-6xl font-black tracking-tighter leading-none">
+            <div className={compact ? "text-center" : "text-center md:text-left"}>
+              <h3
+                className={
+                  compact
+                    ? "text-3xl sm:text-4xl font-black tracking-tighter leading-tight break-words"
+                    : "text-4xl sm:text-5xl md:text-6xl font-black tracking-tighter leading-none break-words"
+                }
+              >
                 {clubLead.name}
               </h3>
             </div>
 
             {/* Quote */}
-            <div className="text-center md:text-left relative">
-              <p className="text-lg md:text-xl font-medium text-neutral-800 italic leading-relaxed pr-8">
+            <div className={compact ? "text-center relative" : "text-center md:text-left relative"}>
+              <p
+                className={
+                  compact
+                    ? "text-base sm:text-lg font-medium text-neutral-800 italic leading-relaxed break-words"
+                    : "text-lg md:text-xl font-medium text-neutral-800 italic leading-relaxed pr-8 break-words"
+                }
+              >
                 &quot;{clubLead.quote}&quot;
               </p>
             </div>
 
             {/* Social Icons */}
-            <div className="flex items-center justify-center md:justify-start gap-3 mt-2">
+            <div className={compact ? "flex items-center justify-center gap-3 mt-2" : "flex items-center justify-center md:justify-start gap-3 mt-2"}>
               <Link
                 href={clubLead.github}
                 target="_blank"
@@ -184,8 +236,20 @@ export default function ClubLeadCard() {
         </div>
 
         {/* Quote Mark */}
-        <div className="absolute bottom-2 right-4 md:bottom-4 md:right-8 opacity-100">
-          <span className="text-black text-6xl md:text-8xl font-black leading-none">
+        <div
+          className={
+            compact
+              ? "absolute bottom-1 right-3 opacity-100 pointer-events-none"
+              : "absolute bottom-2 right-4 md:bottom-4 md:right-8 opacity-100"
+          }
+        >
+          <span
+            className={
+              compact
+                ? "text-black text-5xl font-black leading-none"
+                : "text-black text-6xl md:text-8xl font-black leading-none"
+            }
+          >
             &rdquo;
           </span>
         </div>
